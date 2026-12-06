@@ -207,7 +207,10 @@ export default function Home() {
         <h2 className="p-2 pr-10 text-3xl border-b border-white w-fit font-mulish">
           POSITIONS
         </h2>
-        <div id="positions-mobile" className="w-full">
+        <div
+          id="positions-mobile"
+          className="flex flex-col items-center pb-32"
+        >
           <Timeline variant="mobile" />
         </div>
       </div>
@@ -275,6 +278,16 @@ export default function Home() {
               className="relative z-10 flex-none pl-16 my-auto"
             >
               <Timeline />
+            </div>
+            <div className="min-w-[28rem] pl-8 pr-[32rem] py-10 my-auto flex-none relative z-10">
+              <Image
+                src="/minecraft_under_construction.png"
+                alt="Under construction"
+                width={700}
+                height={394}
+                className="right-0 h-auto max-w-md w-60"
+                priority
+              />
             </div>
           </div>
         </div>
