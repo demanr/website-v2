@@ -25,7 +25,8 @@ const MOBILE_DASH = 6;
 const MOBILE_GAP = 8;
 const MOBILE_DIAG = 48;
 const MOBILE_DIAG_ANGLE_RAD = (25 * Math.PI) / 180;
-const MOBILE_SPACING_PER_MONTH = 16;
+const MOBILE_SPACING_PER_MONTH = 14;
+const MOBILE_MIN_SPACING = 96;
 const MOBILE_TOP_PAD = 28;
 
 const MAX_TILT_DEG = 2;
@@ -37,8 +38,13 @@ const DESKTOP_STRETCH_FACTOR = 1.5;
 // Zoom in to a peak early, then ease back to 1x by the time the boat reaches
 // the end marker, so the pull-back happens while the timeline is still moving.
 const DESKTOP_ZOOM_PEAK = 1.3;
+const DESKTOP_ZOOM_PEAK_XL = 1.35;
+const DESKTOP_XL_BREAKPOINT = 1080;
 const DESKTOP_ZOOM_IN_END = 0.22;
-const DESKTOP_ZOOM_OUT_START = 0.45;
+// How many months past the 2024 marker the pull-back begins.
+const DESKTOP_ZOOM_OUT_DELAY_MONTHS = 3;
+// Fraction of the empty tail kept after the timeline (smaller = sign closer).
+const DESKTOP_SIGN_TAIL_KEEP = 0.6;
 
 const FONT_FAMILY = 'Red Hat Display, Inter, sans-serif';
 const WAKE_GREY = '#B9CAD2';
@@ -226,32 +232,34 @@ function MobileTimeline() {
   // newest first
   const orderedPositions = positions;
 
-  const cumulativeMonths = useMemo(() => {
-    const result: number[] = [0];
-    for (let i = 1; i < orderedPositions.length; i++) {
-      result.push(
-        result[i - 1] +
-          monthsBetween(
-            orderedPositions[i - 1].startDate,
-            orderedPositions[i].startDate,
-          ),
-      );
-    }
-    return result;
-  }, [orderedPositions]);
-
-  const totalMonths = cumulativeMonths[cumulativeMonths.length - 1];
   const lineX = MOBILE_LINE_LEFT_PAD;
   const lineTop = MOBILE_TOP_PAD;
-  const lineBottom = MOBILE_TOP_PAD + totalMonths * MOBILE_SPACING_PER_MONTH;
-  const svgHeight = lineBottom + 72;
 
-  const dotCenters = useMemo(() => {
-    return cumulativeMonths.map((m) => ({
-      x: lineX,
-      y: MOBILE_TOP_PAD + m * MOBILE_SPACING_PER_MONTH,
-    }));
-  }, [cumulativeMonths, lineX]);
+  // Space by the gap between dates, but clamp each gap to a minimum so the
+  // labels never collide.
+  const dotYs = useMemo(() => {
+    const ys: number[] = [MOBILE_TOP_PAD];
+    for (let i = 1; i < orderedPositions.length; i++) {
+      const months = monthsBetween(
+        orderedPositions[i - 1].startDate,
+        orderedPositions[i].startDate,
+      );
+      const gap = Math.max(
+        MOBILE_MIN_SPACING,
+        months * MOBILE_SPACING_PER_MONTH,
+      );
+      ys.push(ys[i - 1] + gap);
+    }
+    return ys;
+  }, [orderedPositions]);
+
+  const lineBottom = dotYs[dotYs.length - 1];
+  const svgHeight = lineBottom + 96;
+
+  const dotCenters = useMemo(
+    () => dotYs.map((y) => ({ x: lineX, y })),
+    [dotYs, lineX],
+  );
 
   const dx = MOBILE_DIAG * Math.cos(MOBILE_DIAG_ANGLE_RAD);
   const dy = MOBILE_DIAG * Math.sin(MOBILE_DIAG_ANGLE_RAD);
@@ -312,7 +320,7 @@ function MobileTimeline() {
                   x={endX + 10}
                   y={endY - 10}
                   width={Math.max(width - endX - 24, 40)}
-                  height={54}
+                  height={74}
                 >
                   <div
                     {...({ xmlns: 'http://www.w3.org/1999/xhtml' } as any)}
@@ -330,6 +338,18 @@ function MobileTimeline() {
                       {orderedPositions[i].company}
                     </div>
                     <div>{orderedPositions[i].title}</div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        opacity: 0.7,
+                        marginTop: 2,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {orderedPositions[i].description}
+                    </div>
                     <div style={{ fontSize: 11, opacity: 0.6, marginTop: 2 }}>
                       {formatDate(orderedPositions[i].startDate)}
                     </div>
@@ -467,23 +487,55 @@ function DesktopTimeline() {
   const hullB = BOAT_HULL_BOTTOM * bs;
   const boatAndGapWidth = boatLeft + boatW + gapWidth;
 
-  // The rail ends at the oldest year label (2023). The boat travels to that
-  // end marker, so the last role's text is behind it.
+  // The rail runs a couple of months past the oldest year label (2023), ending
+  // around November 2022. The boat travels to that end marker.
   const oldestYear = orderedPositions[orderedPositions.length - 1].startDate.getFullYear();
   const endMonth = monthsBetween(
     orderedPositions[0].startDate,
-    new Date(oldestYear, 0, 1),
+    new Date(oldestYear, -2, 1),
   );
   const lineEndLocal = boatAndGapWidth + monthToX(endMonth);
 
   // Scroll distance at which the pinned boat reaches the end marker.
   const boatCenterLocal = boatLeft + boatW / 2;
   const travelEnd = Math.max(0, lineEndLocal - boatCenterLocal);
-  const totalWidth = Math.max(lineEndLocal, travelEnd + windowWidth);
+  // Trim part of the empty tail so the sign section starts closer to the end
+  // of the timeline. The boat finishes its travel during that section instead.
+  const emptyTail = Math.max(0, windowWidth - boatCenterLocal);
+  const totalWidth = Math.max(
+    lineEndLocal,
+    lineEndLocal + emptyTail * DESKTOP_SIGN_TAIL_KEEP,
+  );
+
+  // Start the pull-back a few months after the 2024 year marker.
+  const zoomOutStartMonth =
+    monthsBetween(
+      orderedPositions[0].startDate,
+      new Date(DESKTOP_STRETCH_YEAR, 0, 1),
+    ) + DESKTOP_ZOOM_OUT_DELAY_MONTHS;
+  const zoomOutStartT = travelEnd > 0
+    ? Math.max(
+        DESKTOP_ZOOM_IN_END + 0.02,
+        Math.min(
+          1,
+          Math.max(
+            0,
+            (boatAndGapWidth + monthToX(zoomOutStartMonth) - boatCenterLocal) /
+              travelEnd,
+          ),
+        ),
+      )
+    : 1;
 
   const svgHeight = 380;
   const lineY = 220;
   const boatTop = lineY - hullB - 8 * bs;
+
+  // Slightly stronger zoom peak on XL screens.
+  const zoomPeak =
+    windowWidth >= DESKTOP_XL_BREAKPOINT
+      ? DESKTOP_ZOOM_PEAK_XL
+      : DESKTOP_ZOOM_PEAK;
 
   const handleScroll = useCallback(() => {
     const container = document.getElementById('home-scroll-desktop');
@@ -520,16 +572,15 @@ function DesktopTimeline() {
     if (travelT <= DESKTOP_ZOOM_IN_END) {
       scale =
         1 +
-        (DESKTOP_ZOOM_PEAK - 1) *
+        (zoomPeak - 1) *
           (travelT / DESKTOP_ZOOM_IN_END);
-    } else if (travelT <= DESKTOP_ZOOM_OUT_START) {
-      scale = DESKTOP_ZOOM_PEAK;
+    } else if (travelT <= zoomOutStartT) {
+      scale = zoomPeak;
     } else {
       scale =
-        DESKTOP_ZOOM_PEAK +
-        (1 - DESKTOP_ZOOM_PEAK) *
-          ((travelT - DESKTOP_ZOOM_OUT_START) /
-            (1 - DESKTOP_ZOOM_OUT_START));
+        zoomPeak +
+        (1 - zoomPeak) *
+          ((travelT - zoomOutStartT) / (1 - zoomOutStartT));
     }
     setVizScrollX(cameraS);
     setVizLeave(leave);
@@ -622,7 +673,7 @@ function DesktopTimeline() {
         }
       }, 240);
     }
-  }, [boatAndGapWidth, totalMonths, cumulativeMonths, bs, orderedPositions, monthToX, xToMonth, travelEnd, boatCenterLocal]);
+  }, [boatAndGapWidth, totalMonths, cumulativeMonths, bs, orderedPositions, monthToX, xToMonth, travelEnd, boatCenterLocal, zoomOutStartT, zoomPeak]);
 
   useEffect(() => {
     handleScroll();
@@ -777,22 +828,12 @@ function DesktopTimeline() {
 
           if (dotX > boatAndGapWidth + lineEndX) return null;
 
-          // Fade a role label once its dot falls behind the boat, so the last
-          // position's text is gone by the time the boat reaches the marker.
-          const dotScreen =
-            boatCenterLocal +
-            vizScale * (dotX - vizScrollX - boatCenterLocal);
-          const labelOpacity = Math.max(
-            0,
-            Math.min(1, (dotScreen - (boatCenterLocal - 150)) / 90),
-          );
-
           return (
             <g key={i}>
               <line x1={dotX} y1={c.y} x2={endX} y2={endY} stroke="white" strokeWidth={1} />
               <circle cx={dotX} cy={c.y} r={DOT_SIZE / 2} fill="#0C0D14" stroke="white" strokeWidth={1.5} />
               <foreignObject x={endX - 112} y={endY + 4} width={LABEL_WIDTH} height={44}>
-                <div {...({ xmlns: 'http://www.w3.org/1999/xhtml' } as any)} style={{ color: 'white', fontSize: 18, fontFamily: FONT_FAMILY, textAlign: 'center', lineHeight: 1.2, opacity: labelOpacity }}>
+                <div {...({ xmlns: 'http://www.w3.org/1999/xhtml' } as any)} style={{ color: 'white', fontSize: 18, fontFamily: FONT_FAMILY, textAlign: 'center', lineHeight: 1.2 }}>
                   <div style={{ fontWeight: 700, textDecoration: 'underline'}}>{orderedPositions[i].company}</div>
                   <div>{orderedPositions[i].title}</div>
                 </div>

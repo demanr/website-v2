@@ -212,6 +212,14 @@ export default function Home() {
           className="flex flex-col items-center pb-32"
         >
           <Timeline variant="mobile" />
+          <Image
+            src="/minecraft_under_construction.png"
+            alt="Under construction"
+            width={700}
+            height={394}
+            className="mt-16 h-auto w-48 max-w-md"
+            priority
+          />
         </div>
       </div>
 
@@ -279,13 +287,13 @@ export default function Home() {
             >
               <Timeline />
             </div>
-            <div className="min-w-[28rem] pl-8 pr-[32rem] py-10 my-auto flex-none relative z-10">
+            <div className="min-w-[28rem] pl-4 pr-[24rem] py-5 my-auto flex-none relative z-10 flex items-center">
               <Image
                 src="/minecraft_under_construction.png"
                 alt="Under construction"
                 width={700}
                 height={394}
-                className="right-0 h-auto max-w-md w-60"
+                className="h-auto max-w-md w-60"
                 priority
               />
             </div>
