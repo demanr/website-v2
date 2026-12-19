@@ -28,7 +28,7 @@ const MOBILE_DIAG_ANGLE_RAD = (25 * Math.PI) / 180;
 const MOBILE_ITEM_SPACING = 110;
 const MOBILE_TOP_PAD = 28;
 
-const MAX_TILT_DEG = 6;
+const MAX_TILT_DEG = 8;
 
 // Give the 2024 calendar-year span more horizontal room on the desktop
 // timeline so its two roles are not cramped. 1 = a normal year's width.
@@ -678,7 +678,11 @@ function DesktopTimeline() {
   }, [handleScroll]);
 
   useEffect(() => {
-    const DECAY_LERP = 0.07;
+    // Keep the original leveling while scrolling (so the rise potential is
+    // unchanged), and level 20% faster once scrolling stops.
+    const SCROLL_DECAY_LERP = 0.07;
+    const FALL_DECAY_LERP = 0.07 * 1.2;
+    const ACTIVE_SCROLL_MS = 100;
 
     const loop = () => {
       if (velocityRef.current > 0) {
@@ -686,7 +690,10 @@ function DesktopTimeline() {
         if (velocityRef.current < 0.001) velocityRef.current = 0;
       }
 
-      currentTiltRef.current += (0 - currentTiltRef.current) * DECAY_LERP;
+      const isScrolling =
+        performance.now() - lastTimeRef.current < ACTIVE_SCROLL_MS;
+      const decayLerp = isScrolling ? SCROLL_DECAY_LERP : FALL_DECAY_LERP;
+      currentTiltRef.current += (0 - currentTiltRef.current) * decayLerp;
       // ease toward the scroll-driven target, slowly, in both directions
       wakeTargetRef.current *= 0.95;
       currentWakeRef.current += (wakeTargetRef.current - currentWakeRef.current) * 0.06;
