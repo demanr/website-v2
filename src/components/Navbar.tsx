@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 
 type Section = 'portfolio' | 'projects' | 'positions' | 'photography';
@@ -6,9 +6,13 @@ type Section = 'portfolio' | 'projects' | 'positions' | 'photography';
 export default function Navbar() {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<Section>('portfolio');
+  // Ignore scroll-driven active updates while a click's smooth scroll is
+  // still in flight, so the clicked tab doesn't flip back mid-animation.
+  const scrollLockUntilRef = useRef(0);
 
   const handleSectionClick = (section: Section) => {
     setActiveSection(section);
+    scrollLockUntilRef.current = Date.now() + 900;
 
     if (section === 'photography') {
       void router.push('/photography');
@@ -40,6 +44,7 @@ export default function Navbar() {
 
     const updateActiveSection = () => {
       if (typeof window === 'undefined') return;
+      if (Date.now() < scrollLockUntilRef.current) return;
 
       const isDesktop = window.matchMedia('(min-width: 768px)').matches;
       const desktopContainer = document.getElementById('home-scroll-desktop');
@@ -111,28 +116,28 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => handleSectionClick('portfolio')}
-              className={`md:w-20 text-left hover:font-bold ${activeSection === 'portfolio' ? 'font-bold' : ''}`}
+              className={`md:w-20 text-left transition-opacity duration-150 ease-out hover:font-bold ${activeSection === 'portfolio' ? 'font-bold opacity-100' : 'opacity-60'}`}
             >
               /portfolio
             </button>
             <button
               type="button"
               onClick={() => handleSectionClick('projects')}
-              className={`md:w-20 text-left hover:font-bold ${activeSection === 'projects' ? 'font-bold' : ''}`}
+              className={`md:w-20 text-left transition-opacity duration-150 ease-out hover:font-bold ${activeSection === 'projects' ? 'font-bold opacity-100' : 'opacity-60'}`}
             >
               /projects
             </button>
             <button
               type="button"
               onClick={() => handleSectionClick('positions')}
-              className={`md:w-20 text-left hover:font-bold ${activeSection === 'positions' ? 'font-bold' : ''}`}
+              className={`md:w-20 text-left transition-opacity duration-150 ease-out hover:font-bold ${activeSection === 'positions' ? 'font-bold opacity-100' : 'opacity-60'}`}
             >
               /positions
             </button>
             <button
               type="button"
               onClick={() => handleSectionClick('photography')}
-              className={`md:w-20 text-left hover:font-bold ${activeSection === 'photography' ? 'font-bold' : ''}`}
+              className={`md:w-20 text-left transition-opacity duration-150 ease-out hover:font-bold ${activeSection === 'photography' ? 'font-bold opacity-100' : 'opacity-60'}`}
             >
               /photography
             </button>
