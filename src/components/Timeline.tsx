@@ -25,11 +25,10 @@ const MOBILE_DASH = 6;
 const MOBILE_GAP = 8;
 const MOBILE_DIAG = 48;
 const MOBILE_DIAG_ANGLE_RAD = (25 * Math.PI) / 180;
-const MOBILE_SPACING_PER_MONTH = 14;
-const MOBILE_MIN_SPACING = 96;
+const MOBILE_ITEM_SPACING = 110;
 const MOBILE_TOP_PAD = 28;
 
-const MAX_TILT_DEG = 2;
+const MAX_TILT_DEG = 6;
 
 // Give the 2024 calendar-year span more horizontal room on the desktop
 // timeline so its two roles are not cramped. 1 = a normal year's width.
@@ -235,23 +234,12 @@ function MobileTimeline() {
   const lineX = MOBILE_LINE_LEFT_PAD;
   const lineTop = MOBILE_TOP_PAD;
 
-  // Space by the gap between dates, but clamp each gap to a minimum so the
-  // labels never collide.
-  const dotYs = useMemo(() => {
-    const ys: number[] = [MOBILE_TOP_PAD];
-    for (let i = 1; i < orderedPositions.length; i++) {
-      const months = monthsBetween(
-        orderedPositions[i - 1].startDate,
-        orderedPositions[i].startDate,
-      );
-      const gap = Math.max(
-        MOBILE_MIN_SPACING,
-        months * MOBILE_SPACING_PER_MONTH,
-      );
-      ys.push(ys[i - 1] + gap);
-    }
-    return ys;
-  }, [orderedPositions]);
+  // Even spacing between every position (independent of the date gaps).
+  const dotYs = useMemo(
+    () =>
+      orderedPositions.map((_, i) => MOBILE_TOP_PAD + i * MOBILE_ITEM_SPACING),
+    [orderedPositions],
+  );
 
   const lineBottom = dotYs[dotYs.length - 1];
   const svgHeight = lineBottom + 96;
